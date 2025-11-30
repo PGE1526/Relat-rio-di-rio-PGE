@@ -1,369 +1,1004 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="pt-BR">
 <head>
-  <meta charset="utf-8" />
-  <title>Relatório diário PGE</title>
-  <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
-  <style>
-    .watermark { position: fixed; left:50%; top:50%; transform:translate(-50%,-50%); pointer-events:none; z-index:5; opacity:0.06; width:60vmin; max-width:900px; filter:grayscale(100%); }
-    .watermark img{width:100%;height:auto;display:block}
-    main{position:relative;z-index:10}
-    .preserve{white-space:pre-wrap; word-break:break-word}
-    .menu,#modalEdit{z-index:60}
-    textarea, input { font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial; font-size:14px; line-height:1.4; }
-  </style>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Relatório diário PGE — Sistema Unificado</title>
+
+<!-- TailwindCSS -->
+<script src="https://cdn.tailwindcss.com"></script>
+
+<!-- html2canvas (para futuras funções de exportação/compartilhamento) -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+
+<style>
+  body { font-family: Inter, system-ui, sans-serif; }
+  .preview-img { max-width: 140px; border-radius: 8px; cursor:pointer; box-shadow:0 2px 8px rgba(0,0,0,0.15); }
+  .menu { position:absolute; right:0; top:28px; background:white; border:1px solid #ddd; border-radius:6px; display:none; z-index:50; min-width:130px; }
+  .menu button { width:100%; text-align:left; padding:8px 10px; font-size:14px; }
+  .dots { padding:4px 6px; cursor:pointer; }
+  .tabBtn.active { background:#2563eb !important; color:white !important; }
+  .card-relative { position:relative; }
+  .modal-bg { position:fixed; inset:0; background:rgba(0,0,0,0.55); display:flex; justify-content:center; align-items:center; z-index:200; }
+  .modal-box { background:white; padding:16px; border-radius:8px; max-width:95%; max-height:90%; overflow:auto; }
+  .preserve { white-space:pre-wrap; word-break:break-word; }
+</style>
 </head>
-<body class="bg-gray-50 min-h-screen">
 
-  <div class="watermark" aria-hidden="true"><img src="logo.png" alt="Marca d'água PGE"></div>
+<body class="bg-gray-100 min-h-screen">
 
-  <header class="bg-white shadow-sm sticky top-0 z-40">
-    <div class="max-w-6xl mx-auto px-4 py-4 flex items-center justify-between gap-4">
-      <div>
-        <h1 class="text-lg font-bold">Relatório diário PGE</h1>
-        <p class="text-sm text-gray-500">Registros por dia: Veículos, Bicicleta, Fechamento, Relatório</p>
-      </div>
-      <div class="flex items-center gap-2">
-        <button id="prevDay" class="px-3 py-2 rounded bg-gray-100 hover:bg-gray-200">◀</button>
-        <input id="datePicker" type="date" class="border rounded px-3 py-2 bg-white" />
-        <button id="nextDay" class="px-3 py-2 rounded bg-gray-100 hover:bg-gray-200">▶</button>
-      </div>
+<!-- Cabeçalho -->
+<header class="bg-white shadow sticky top-0 z-40">
+  <div class="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between">
+    <div>
+      <h1 class="text-xl font-bold">Relatório diário PGE</h1>
+      <p class="text-sm text-gray-500">Veículos • Bicicletas • Fechamento • Relatório • Informações</p>
     </div>
-  </header>
-
-  <main class="max-w-6xl mx-auto px-4 py-6 space-y-6">
-
-    <nav class="bg-white rounded shadow p-3 flex gap-2">
-      <button id="tabVeiculosBtn" class="tablink px-4 py-2 rounded bg-blue-600 text-white font-semibold">Veículos</button>
-      <button id="tabBicicletaBtn" class="tablink px-4 py-2 rounded bg-white text-gray-700 border">Bicicleta</button>
-      <button id="tabFechamentoBtn" class="tablink px-4 py-2 rounded bg-white text-gray-700 border">Fechamento da P4</button>
-      <button id="tabRelatorioBtn" class="tablink px-4 py-2 rounded bg-white text-gray-700 border">Relatório diário operador</button>
-    </nav>
-
-    <section id="veiculos" class="tabcontent block">
-      <div class="grid md:grid-cols-2 gap-6">
-        <div class="bg-white rounded shadow p-4">
-          <h2 class="font-semibold mb-3">Registrar saída</h2>
-          <form id="formVeiculos" class="space-y-3" novalidate>
-            <div><label class="block text-sm font-medium mb-1">Placa</label><input type="text" id="placaInput" maxlength="8" class="w-full border rounded px-3 py-2" placeholder="ABC-1234" autocomplete="off"><p id="placaErro" class="hidden text-sm text-red-600 mt-1">Placa inválida.</p></div>
-            <div><label class="block text-sm font-medium mb-1">Hora</label><input type="time" id="horaInput" class="w-full border rounded px-3 py-2"></div>
-            <div><label class="block text-sm font-medium mb-1">Motivo</label><input type="text" id="motivoInput" class="w-full border rounded px-3 py-2"></div>
-            <div><label class="block text-sm font-medium mb-1">Operador</label><input type="text" id="operadorInput" class="w-full border rounded px-3 py-2"></div>
-            <div class="flex items-center gap-3"><button type="submit" class="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700">Registrar</button><span id="msgVeiculo" class="text-sm text-green-700 hidden">Registro salvo.</span></div>
-          </form>
-        </div>
-
-        <div class="bg-white rounded shadow p-4">
-          <h2 class="font-semibold mb-3">Registros do dia</h2>
-          <div class="overflow-x-auto">
-            <table class="table-auto w-full table-fixed text-sm">
-              <colgroup><col style="width:14%"><col style="width:14%"><col style="width:44%"><col style="width:18%"><col style="width:10%"></colgroup>
-              <thead><tr class="bg-gray-100"><th class="px-3 py-2 text-left">Placa</th><th class="px-3 py-2 text-left">Hora</th><th class="px-3 py-2 text-left">Motivo</th><th class="px-3 py-2 text-left">Operador</th><th class="px-3 py-2 text-left"></th></tr></thead>
-              <tbody id="registrosVeiculosBody" class="align-top"></tbody>
-            </table>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <section id="bicicleta" class="tabcontent hidden">
-      <div id="bicicletaCard" class="bg-white rounded shadow p-4 space-y-4 relative">
-        <div class="absolute inset-0 flex items-center justify-center pointer-events-none z-0" aria-hidden="true">
-          <img src="logo.png" alt="" style="width:60%;opacity:0.03;filter:grayscale(100%);">
-        </div>
-
-        <div class="flex items-center justify-between relative z-10">
-          <h2 class="font-semibold">Controle de Bicicleta</h2>
-          <div class="flex items-center gap-2">
-            <button id="btnCompartilhar" class="bg-green-600 text-white px-3 py-2 rounded hover:bg-green-700 text-sm">Compartilhar</button>
-            <span id="msgBic" class="text-sm text-green-700 hidden">Salvo.</span>
-          </div>
-        </div>
-
-        <div class="overflow-x-auto relative z-10">
-          <table class="table-auto w-full text-sm">
-            <thead><tr class="bg-gray-100"><th class="px-3 py-2 text-left">Horário</th><th class="px-3 py-2 text-left">Preenchimento</th></tr></thead>
-            <tbody id="bicicletaTable"></tbody>
-          </table>
-        </div>
-
-        <div class="relative z-10">
-          <label class="block text-sm font-medium mb-1">Anotações</label>
-          <textarea id="anotacoesBicicleta" rows="3" class="w-full border rounded px-3 py-2" placeholder="Ex: bicicleta foi recolhida; corrente colocada..."></textarea>
-        </div>
-
-        <div class="font-semibold relative z-10">Média dos valores: <span id="mediaBicicleta">0,00</span></div>
-      </div>
-    </section>
-
-    <section id="fechamento" class="tabcontent hidden">
-      <div class="bg-white rounded shadow p-4 space-y-4">
-        <h2 class="font-semibold">Fechamento da P4</h2>
-        <form id="formFechamento" class="space-y-3" novalidate>
-          <div><label class="block text-sm font-medium mb-1">Alterações nos terminais</label><textarea id="alteracoesTerminais" rows="4" class="w-full border rounded px-3 py-2" placeholder="Descreva alterações..."></textarea></div>
-          <div class="flex gap-6"><label class="inline-flex items-center gap-2"><input type="checkbox" id="credencialGuarita"> Credencial está na guarita</label><label class="inline-flex items-center gap-2"><input type="checkbox" id="chaveGuarita"> Chave está na guarita</label></div>
-          <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
-            <div><label class="block text-sm font-medium mb-1">Horário fechamento entrada</label><input type="time" id="horaFechEntrada" class="w-full border rounded px-3 py-2"></div>
-            <div><label class="block text-sm font-medium mb-1">Horário fechamento saída</label><input type="time" id="horaFechSaida" class="w-full border rounded px-3 py-2"></div>
-            <div><label class="block text-sm font-medium mb-1">Horário fechamento pedestre</label><input type="time" id="horaFechPedestre" class="w-full border rounded px-3 py-2"></div>
-          </div>
-          <div class="flex items-center gap-3"><button type="submit" class="bg-indigo-600 text-white px-4 py-2 rounded hover:bg-indigo-700">Salvar Fechamento</button><span id="msgFech" class="text-sm text-green-700 hidden">Salvo.</span></div>
-        </form>
-
-        <div class="mt-2"><h3 class="font-medium mb-2">Fechamentos do dia</h3><div id="listaFechamentos" class="space-y-3"></div></div>
-      </div>
-    </section>
-
-    <section id="relatorio" class="tabcontent hidden">
-      <div class="bg-white rounded shadow p-4 space-y-4">
-        <h2 class="font-semibold">Relatório diário operador</h2>
-        <form id="formRelatorio" class="space-y-3" novalidate>
-          <div><label class="block text-sm font-medium mb-1">Nome</label><input type="text" id="relNome" class="w-full border rounded px-3 py-2"></div>
-          <div><label class="block text-sm font-medium mb-1">Data</label><input type="date" id="relData" class="w-full border rounded px-3 py-2"></div>
-          <div><label class="block text-sm font-medium mb-1">Turno</label><select id="relTurno" class="w-full border rounded px-3 py-2"><option value="08-20">08:00 - 20:00</option><option value="11-23">11:00 - 23:00</option><option value="13-01">13:00 - 01:00</option></select></div>
-          <div><label class="block text-sm font-medium mb-1">Informações do dia</label><textarea id="relInfo" rows="6" class="w-full border rounded px-3 py-2" placeholder="Anotações gerais do operador..."></textarea></div>
-          <div class="flex items-center gap-3"><button type="submit" class="bg-emerald-600 text-white px-4 py-2 rounded hover:bg-emerald-700">Salvar Relatório</button><span id="msgRel" class="text-sm text-green-700 hidden">Salvo.</span></div>
-        </form>
-
-        <div class="mt-3"><h3 class="font-medium mb-2">Relatórios do dia</h3><div id="listaRelatorios" class="space-y-3"></div></div>
-      </div>
-    </section>
-
-  </main>
-
-  <div id="modalEdit" class="fixed inset-0 bg-black/40 hidden items-center justify-center z-50">
-    <div class="bg-white rounded shadow p-4 w-full max-w-md">
-      <h4 class="font-semibold mb-3">Editar Registro</h4>
-      <div class="space-y-3">
-        <div><label class="block text-sm font-medium mb-1">Placa</label><input id="editPlaca" class="w-full border rounded px-3 py-2" maxlength="8"></div>
-        <div><label class="block text-sm font-medium mb-1">Hora</label><input id="editHora" type="time" class="w-full border rounded px-3 py-2"></div>
-        <div><label class="block text-sm font-medium mb-1">Motivo</label><input id="editMotivo" class="w-full border rounded px-3 py-2"></div>
-        <div><label class="block text-sm font-medium mb-1">Operador</label><input id="editOperador" class="w-full border rounded px-3 py-2"></div>
-        <div class="flex justify-end gap-3 mt-2"><button id="btnCancelEdit" class="px-4 py-2 rounded border">Cancelar</button><button id="btnSaveEdit" class="px-4 py-2 rounded bg-blue-600 text-white">Salvar</button></div>
-      </div>
+    <div class="flex items-center gap-2">
+      <button id="prevDay" class="px-2 py-1 bg-gray-200 rounded">◀</button>
+      <input id="datePicker" type="date" class="border rounded px-2 py-1"/>
+      <button id="nextDay" class="px-2 py-1 bg-gray-200 rounded">▶</button>
     </div>
   </div>
+</header>
 
+<main class="max-w-6xl mx-auto px-4 py-6 space-y-6">
+
+  <!-- Navegação -->
+  <nav class="bg-white rounded shadow p-3">
+    <div class="flex gap-2 overflow-x-auto">
+      <button id="tabVeiculosBtn" class="tabBtn px-4 py-2 bg-blue-600 text-white rounded">Veículos</button>
+      <button id="tabBicicletaBtn" class="tabBtn px-4 py-2 bg-white border rounded">Bicicleta</button>
+      <button id="tabFechamentoBtn" class="tabBtn px-4 py-2 bg-white border rounded">Fechamento</button>
+      <button id="tabRelatorioBtn" class="tabBtn px-4 py-2 bg-white border rounded">Relatório</button>
+      <button id="tabInfoBtn" class="tabBtn px-4 py-2 bg-white border rounded">Informações</button>
+    </div>
+  </nav>
+
+<!-- ===================== ABA VEÍCULOS ===================== -->
+<section id="veiculos" class="tabcontent bg-white rounded shadow p-4">
+
+  <h2 class="text-lg font-semibold mb-3">Registrar saída de veículo</h2>
+
+  <form id="formVeiculos" class="grid md:grid-cols-2 gap-6">
+
+    <!-- Formulário -->
+    <div class="space-y-3">
+
+      <div>
+        <label class="block text-sm">Placa</label>
+        <input id="placa" maxlength="8"
+               class="w-full border rounded px-3 py-2"
+               placeholder="ABC-1234">
+      </div>
+
+      <div>
+        <label class="block text-sm">Hora</label>
+        <input id="hora" type="time" class="w-full border rounded px-3 py-2">
+      </div>
+
+      <div>
+        <label class="block text-sm">Motivo</label>
+        <input id="motivo" class="w-full border rounded px-3 py-2">
+      </div>
+
+      <div>
+        <label class="block text-sm">Operador</label>
+        <input id="operador" class="w-full border rounded px-3 py-2">
+      </div>
+
+      <div>
+        <label class="block text-sm">Fotos (opcional)</label>
+        <div class="flex gap-2">
+          <button type="button" class="px-3 py-2 border rounded"
+                  onclick="triggerPhotoChoice('fotoVeic','camera')">Câmera</button>
+
+          <button type="button" class="px-3 py-2 border rounded"
+                  onclick="triggerPhotoChoice('fotoVeic','picker')">Arquivos</button>
+        </div>
+        <input id="fotoVeic" type="file" accept="image/*" multiple class="hidden">
+      </div>
+
+      <div class="flex items-center gap-3 mt-3">
+        <button type="submit" class="bg-blue-600 text-white px-4 py-2 rounded">
+          Salvar registro
+        </button>
+        <span id="msgVeic" class="text-green-600 hidden">Salvo!</span>
+      </div>
+
+    </div>
+
+    <!-- Lista de registros -->
+    <div>
+      <h3 class="font-semibold mb-2">Registros do dia</h3>
+
+      <!-- Será preenchido pelo JS -->
+      <div id="registrosVeiculosBody" class="space-y-3"></div>
+    </div>
+  </form>
+
+  <!-- Cards mobile (além da tabela) -->
+  <div id="veicCardsMobile" class="mt-4 space-y-3"></div>
+
+</section>
+
+<!-- ===================== ABA BICICLETA ===================== -->
+<section id="bicicleta" class="tabcontent hidden bg-white rounded shadow p-4">
+
+  <h2 class="text-lg font-semibold">Controle de Bicicletas</h2>
+
+  <!-- Tabela de horários -->
+  <div class="mt-4 overflow-x-auto">
+    <table class="table-auto w-full text-sm">
+      <thead>
+        <tr class="bg-gray-100">
+          <th class="p-2">Horário</th>
+          <th class="p-2">Quantidade</th>
+        </tr>
+      </thead>
+      <tbody id="bicTable"></tbody>
+    </table>
+  </div>
+
+  <!-- Anotações -->
+  <div class="mt-4">
+    <label class="block text-sm">Anotações</label>
+    <textarea id="bicAnotacoes" rows="3"
+              class="w-full border rounded p-2"></textarea>
+  </div>
+
+  <!-- Fotos -->
+  <div class="mt-3 flex gap-2 items-center">
+    <button class="px-3 py-2 border rounded"
+            onclick="triggerPhotoChoice('fotoBic','camera')">Câmera</button>
+
+    <button class="px-3 py-2 border rounded"
+            onclick="triggerPhotoChoice('fotoBic','picker')">Arquivos</button>
+
+    <input id="fotoBic" type="file" accept="image/*" multiple class="hidden">
+
+    <button id="saveBicInfo"
+            class="bg-blue-600 text-white px-4 py-2 rounded ml-4">
+      Salvar informação
+    </button>
+
+    <span id="msgBicInfo" class="text-green-600 hidden">Salvo!</span>
+  </div>
+
+  <!-- Preview das fotos -->
+  <div id="prevBic" class="preview-grid mt-3"></div>
+
+  <!-- Média -->
+  <div class="mt-4 bg-gray-50 p-3 rounded">
+    <div class="text-sm">Média do dia: <span id="bicMedia">-</span></div>
+  </div>
+
+  <!-- Lista -->
+  <div id="bicInfoList" class="mt-4 space-y-3"></div>
+
+</section>
+
+<!-- ===================== ABA FECHAMENTO ===================== -->
+<section id="fechamento" class="tabcontent hidden bg-white rounded shadow p-4">
+
+  <h2 class="text-lg font-semibold mb-4">Fechamento — P4 e P3</h2>
+
+  <div class="grid md:grid-cols-2 gap-6">
+
+    <!-- ==================== FECHAMENTO P4 ==================== -->
+    <div>
+      <h3 class="font-semibold">Fechamento P4</h3>
+
+      <textarea id="altP4" rows="3"
+                class="w-full border rounded p-2 mt-2"
+                placeholder="Alterações do setor..."></textarea>
+
+      <div class="grid grid-cols-3 gap-3 mt-3">
+        <div>
+          <label class="text-xs block">Entrada</label>
+          <input id="horaEntP4" type="time"
+                 class="w-full border rounded p-2">
+        </div>
+        <div>
+          <label class="text-xs block">Saída</label>
+          <input id="horaSaiP4" type="time"
+                 class="w-full border rounded p-2">
+        </div>
+        <div>
+          <label class="text-xs block">Pedestre</label>
+          <input id="horaPedP4" type="time"
+                 class="w-full border rounded p-2">
+        </div>
+      </div>
+
+      <!-- NOVOS CAMPOS -->
+      <div class="mt-3">
+        <label class="block text-sm">Credencial e Chave</label>
+        <div class="flex gap-4 mt-1">
+          <label class="flex items-center gap-2">
+            <input id="credP4" type="checkbox">
+            Credencial na guarita
+          </label>
+          <label class="flex items-center gap-2">
+            <input id="chaveP4" type="checkbox">
+            Chave na guarita
+          </label>
+        </div>
+      </div>
+
+      <!-- Fotos -->
+      <div class="mt-3">
+        <label class="block text-sm">Fotos</label>
+        <div class="flex gap-2 mt-1">
+          <button class="px-3 py-2 border rounded"
+                  onclick="triggerPhotoChoice('fotoP4','camera')">Câmera</button>
+
+          <button class="px-3 py-2 border rounded"
+                  onclick="triggerPhotoChoice('fotoP4','picker')">Arquivos</button>
+        </div>
+        <input id="fotoP4" type="file" accept="image/*" multiple class="hidden">
+      </div>
+
+      <button id="saveP4"
+              class="bg-indigo-600 text-white px-4 py-2 mt-4 rounded">
+        Salvar Fechamento P4
+      </button>
+
+      <span id="msgP4" class="text-green-600 hidden">Salvo!</span>
+
+      <div id="visP4" class="mt-4 space-y-3"></div>
+    </div>
+
+    <!-- ==================== FECHAMENTO P3 ==================== -->
+    <div>
+      <h3 class="font-semibold">Fechamento P3</h3>
+
+      <textarea id="altP3" rows="3"
+                class="w-full border rounded p-2 mt-2"
+                placeholder="Alterações do setor..."></textarea>
+
+      <div class="grid grid-cols-3 gap-3 mt-3">
+        <div>
+          <label class="text-xs block">Entrada</label>
+          <input id="horaEntP3" type="time"
+                 class="w-full border rounded p-2">
+        </div>
+        <div>
+          <label class="text-xs block">Saída</label>
+          <input id="horaSaiP3" type="time"
+                 class="w-full border rounded p-2">
+        </div>
+        <div>
+          <label class="text-xs block">Pedestre</label>
+          <input id="horaPedP3" type="time"
+                 class="w-full border rounded p-2">
+        </div>
+      </div>
+
+      <!-- NOVOS CAMPOS -->
+      <div class="mt-3">
+        <label class="block text-sm">Credencial e Chave</label>
+        <div class="flex gap-4 mt-1">
+          <label class="flex items-center gap-2">
+            <input id="credP3" type="checkbox">
+            Credencial na guarita
+          </label>
+          <label class="flex items-center gap-2">
+            <input id="chaveP3" type="checkbox">
+            Chave na guarita
+          </label>
+        </div>
+      </div>
+
+      <!-- Fotos -->
+      <div class="mt-3">
+        <label class="block text-sm">Fotos</label>
+        <div class="flex gap-2 mt-1">
+          <button class="px-3 py-2 border rounded"
+                  onclick="triggerPhotoChoice('fotoP3','camera')">
+            Câmera
+          </button>
+
+          <button class="px-3 py-2 border rounded"
+                  onclick="triggerPhotoChoice('fotoP3','picker')">
+            Arquivos
+          </button>
+        </div>
+        <input id="fotoP3" type="file" accept="image/*" multiple class="hidden">
+      </div>
+
+      <button id="saveP3"
+              class="bg-indigo-600 text-white px-4 py-2 mt-4 rounded">
+        Salvar Fechamento P3
+      </button>
+
+      <span id="msgP3" class="text-green-600 hidden">Salvo!</span>
+
+      <div id="visP3" class="mt-4 space-y-3"></div>
+    </div>
+
+  </div> <!-- grid -->
+</section>
+
+<!-- ===================== ABA RELATÓRIO ===================== -->
+<section id="relatorio" class="tabcontent hidden bg-white rounded shadow p-4">
+
+  <h2 class="text-lg font-semibold mb-3">Relatório do Operador</h2>
+
+  <form id="formRel" class="space-y-4">
+
+    <div>
+      <label class="block text-sm">Nome</label>
+      <input id="relNome" class="w-full border rounded p-2">
+    </div>
+
+    <div>
+      <label class="block text-sm">Turno</label>
+      <select id="relTurno" class="w-full border rounded p-2">
+        <option>08:00–20:00</option>
+        <option>11:00–23:00</option>
+        <option>13:00–01:00</option>
+      </select>
+    </div>
+
+    <div>
+      <label class="block text-sm">Relato do dia</label>
+      <textarea id="relInfo" rows="4"
+                class="w-full border rounded p-2"></textarea>
+    </div>
+
+    <!-- Fotos -->
+    <div class="flex gap-2">
+      <button type="button" class="px-3 py-2 border rounded"
+              onclick="triggerPhotoChoice('fotoRel','camera')">Câmera</button>
+
+      <button type="button" class="px-3 py-2 border rounded"
+              onclick="triggerPhotoChoice('fotoRel','picker')">Arquivos</button>
+
+      <input id="fotoRel" type="file" accept="image/*" multiple class="hidden">
+    </div>
+
+    <button class="bg-emerald-600 text-white px-4 py-2 rounded"
+            type="submit">Salvar Relatório</button>
+
+    <span id="msgRel" class="text-green-600 hidden">Salvo!</span>
+  </form>
+
+  <div id="listaRelatorios" class="mt-4 space-y-3"></div>
+
+</section>
+
+<!-- ===================== ABA INFORMAÇÕES ===================== -->
+<section id="info" class="tabcontent hidden bg-white rounded shadow p-4">
+
+  <h2 class="text-lg font-semibold">Informações do dia</h2>
+
+  <div class="mt-3">
+    <label class="block text-sm">Descrição</label>
+    <textarea id="infoText" rows="3"
+              class="w-full border rounded p-2"
+              placeholder="Observações gerais..."></textarea>
+  </div>
+
+  <div class="mt-3 flex items-center gap-2">
+    <button id="btnSaveInfo"
+            class="bg-blue-600 text-white px-4 py-2 rounded">
+      Salvar Informação
+    </button>
+
+    <button class="px-3 py-2 border rounded ml-auto"
+            onclick="triggerPhotoChoice('fotoInfo','camera')">
+      Câmera
+    </button>
+
+    <button class="px-3 py-2 border rounded"
+            onclick="triggerPhotoChoice('fotoInfo','picker')">
+      Arquivos
+    </button>
+
+    <input id="fotoInfo" type="file" accept="image/*"
+           multiple class="hidden">
+  </div>
+
+  <div id="previewInfo" class="preview-grid mt-3"></div>
+
+  <div id="infosAbove" class="mt-4 space-y-3"></div>
+
+</section>
+
+<!-- ===================== MODAL IMAGEM ===================== -->
+<div id="modal" class="hidden">
+  <div id="modalBg" class="modal-bg" onclick="closeModal()">
+    <div class="modal-box" onclick="event.stopPropagation()">
+      <div class="flex justify-end">
+        <button onclick="closeModal()" class="px-2 py-1 border rounded">
+          Fechar
+        </button>
+      </div>
+      <div id="modalContent" class="mt-2"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== MODAL EDITAR ===================== -->
+<div id="modalEdit"
+     class="fixed inset-0 bg-black/40 hidden items-center justify-center z-50">
+  <div class="bg-white rounded shadow p-4 w-full max-w-md">
+
+    <h4 class="font-semibold mb-3">Editar Registro</h4>
+
+    <div class="space-y-3">
+      <div>
+        <label class="block text-sm">Placa</label>
+        <input id="editPlaca" maxlength="8"
+               class="w-full border rounded px-3 py-2">
+      </div>
+
+      <div>
+        <label class="block text-sm">Hora</label>
+        <input id="editHora" type="time"
+               class="w-full border rounded px-3 py-2">
+      </div>
+
+      <div>
+        <label class="block text-sm">Motivo</label>
+        <input id="editMotivo"
+               class="w-full border rounded px-3 py-2">
+      </div>
+
+      <div>
+        <label class="block text-sm">Operador</label>
+        <input id="editOperador"
+               class="w-full border rounded px-3 py-2">
+      </div>
+
+      <div class="flex justify-end gap-3 mt-3">
+        <button id="btnCancelEdit" class="px-4 py-2 border rounded">
+          Cancelar
+        </button>
+
+        <button id="btnSaveEdit"
+                class="px-4 py-2 bg-blue-600 text-white rounded">
+          Salvar
+        </button>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- PARTE 8/8 — SCRIPT FINAL E FECHAMENTO DO HTML -->
 <script>
-/* ---------- utilitários ---------- */
-let selectedDate = new Date().toISOString().slice(0,10);
-const datePicker = document.getElementById('datePicker');
-const prevDayBtn = document.getElementById('prevDay');
-const nextDayBtn = document.getElementById('nextDay');
+/* ================= CONFIGURAÇÃO ================= */
+const WEBAPP_URL = "https://script.google.com/macros/s/AKfycbxkth2Tcg8t8AmdQf33RK0lTGm6NhXtOR6GVQcBvWePRrUk5wju7HenHKdbOgKwg9bXNQ/exec";
 
-function keyFor(kind, date = selectedDate){ return `${kind}_${date}`; }
-function salvar(chave, obj){ localStorage.setItem(chave, JSON.stringify(obj)); }
-function carregar(chave, padrao){ const raw = localStorage.getItem(chave); return raw ? JSON.parse(raw) : padrao; }
-function genId(){ return Date.now().toString(36)+Math.random().toString(36).slice(2,7); }
-function escapeHTML(str=''){ return String(str).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }
+/* util */
+function el(id){ return document.getElementById(id); }
+function genId(){ return Date.now().toString(36) + Math.random().toString(36).slice(2,7); }
+function formatDateISO(d){ return d.toISOString().slice(0,10); }
+let selectedDate = formatDateISO(new Date());
+if(el('datePicker')) el('datePicker').value = selectedDate;
 
-/* ---------- date controls ---------- */
-function setDate(d){ selectedDate = d; datePicker.value = d; loadAllData(); document.getElementById('relData').value = d; }
-datePicker.addEventListener('change', e=> setDate(e.target.value));
-prevDayBtn.addEventListener('click', ()=>{ const d=new Date(selectedDate); d.setDate(d.getDate()-1); setDate(d.toISOString().slice(0,10)); });
-nextDayBtn.addEventListener('click', ()=>{ const d=new Date(selectedDate); d.setDate(d.getDate()+1); setDate(d.toISOString().slice(0,10)); });
-datePicker.value = selectedDate;
-document.getElementById('relData').value = selectedDate;
+/* Tabs: show/hide and active button */
+const tabIds = ['veiculos','bicicleta','fechamento','relatorio','info'];
+function showTab(name){
+  tabIds.forEach(t => {
+    const sec = el(t);
+    if(!sec) return;
+    if(t === name) sec.classList.remove('hidden'); else sec.classList.add('hidden');
+  });
+  // active class
+  const mapBtn = { veiculos:'tabVeiculosBtn', bicicleta:'tabBicicletaBtn', fechamento:'tabFechamentoBtn', relatorio:'tabRelatorioBtn', info:'tabInfoBtn' };
+  Object.values(mapBtn).forEach(id => { const b = el(id); if(b) b.classList.remove('active'); });
+  const btn = el(mapBtn[name]); if(btn) btn.classList.add('active');
+}
+if(el('tabVeiculosBtn')) el('tabVeiculosBtn').addEventListener('click', ()=> showTab('veiculos'));
+if(el('tabBicicletaBtn')) el('tabBicicletaBtn').addEventListener('click', ()=> showTab('bicicleta'));
+if(el('tabFechamentoBtn')) el('tabFechamentoBtn').addEventListener('click', ()=> showTab('fechamento'));
+if(el('tabRelatorioBtn')) el('tabRelatorioBtn').addEventListener('click', ()=> showTab('relatorio'));
+if(el('tabInfoBtn')) el('tabInfoBtn').addEventListener('click', ()=> showTab('info'));
+showTab('veiculos');
 
-/* ---------- tabs ---------- */
-const tabs = { veiculosBtn: document.getElementById('tabVeiculosBtn'), bicicletaBtn: document.getElementById('tabBicicletaBtn'), fechamentoBtn: document.getElementById('tabFechamentoBtn'), relatorioBtn: document.getElementById('tabRelatorioBtn') };
-const tabContents = { veiculos: document.getElementById('veiculos'), bicicleta: document.getElementById('bicicleta'), fechamento: document.getElementById('fechamento'), relatorio: document.getElementById('relatorio') };
-function setActiveTabButton(btn){ Object.values(tabs).forEach(b=>{ b.classList.remove('bg-blue-600','text-white'); b.classList.add('bg-white','text-gray-700','border'); }); btn.classList.remove('bg-white','text-gray-700','border'); btn.classList.add('bg-blue-600','text-white'); }
-function openTab(evt,name){ Object.values(tabContents).forEach(c=>c.classList.add('hidden')); tabContents[name].classList.remove('hidden'); if(evt&&evt.currentTarget) setActiveTabButton(evt.currentTarget); }
-tabs.veiculosBtn.addEventListener('click', e=>openTab(e,'veiculos')); tabs.bicicletaBtn.addEventListener('click', e=>openTab(e,'bicicleta')); tabs.fechamentoBtn.addEventListener('click', e=>openTab(e,'fechamento')); tabs.relatorioBtn.addEventListener('click', e=>openTab(e,'relatorio'));
-setActiveTabButton(tabs.veiculosBtn);
-tabContents.veiculos.classList.remove('hidden');
+/* Date nav */
+if(el('datePicker')){
+  el('datePicker').addEventListener('change', ()=>{ selectedDate = el('datePicker').value; loadAll(); });
+}
+if(el('prevDay')) el('prevDay').addEventListener('click', ()=>{ const d=new Date(selectedDate); d.setDate(d.getDate()-1); selectedDate = formatDateISO(d); el('datePicker').value = selectedDate; loadAll(); });
+if(el('nextDay')) el('nextDay').addEventListener('click', ()=>{ const d=new Date(selectedDate); d.setDate(d.getDate()+1); selectedDate = formatDateISO(d); el('datePicker').value = selectedDate; loadAll(); });
 
-/* ---------- veículos ---------- */
-const placaInput = document.getElementById('placaInput');
-const placaErro = document.getElementById('placaErro');
-const regexPlaca = /^[A-Z]{3}-\d[A-Z0-9]\d{2}$/;
-const formVeiculos = document.getElementById('formVeiculos');
-const registrosVeiculosBody = document.getElementById('registrosVeiculosBody');
-let registrosVeiculos = [];
-placaInput.addEventListener('input', e=>{ let v=e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,''); if(v.length>3) v = v.slice(0,3)+'-'+v.slice(3,7); e.target.value = v.slice(0,8); placaErro.classList.add('hidden'); placaInput.classList.remove('border-red-500'); });
-function validarPlaca(p){ return regexPlaca.test((p||'').toUpperCase()); }
-function renderVeiculos(){ registrosVeiculosBody.innerHTML=''; if(!registrosVeiculos.length){ registrosVeiculosBody.innerHTML='<tr><td class="px-3 py-6 text-gray-500" colspan="5">Nenhum registro para a data selecionada.</td></tr>'; return; } registrosVeiculos.forEach(r=>{ const tr=document.createElement('tr'); tr.style.position='relative'; tr.innerHTML = `<td class="border px-3 py-2 text-sm">${escapeHTML(r.placa)}</td><td class="border px-3 py-2 text-sm">${escapeHTML(r.hora)}</td><td class="border px-3 py-2 text-sm break-words">${escapeHTML(r.motivo)}</td><td class="border px-3 py-2 text-sm">${escapeHTML(r.operador)}</td><td class="border px-3 py-2 text-center"><div class="relative inline-block"><button class="text-sm w-6 h-6 leading-6 rounded hover:bg-gray-100" onclick="abrirMenuRegistro(event,'${r.id}')">⋮</button><div id="menu-${r.id}" class="menu hidden absolute right-0 mt-1 w-28 bg-white border rounded shadow"><button class="block w-full text-left px-3 py-2 hover:bg-gray-100" onclick="abrirEditar('${r.id}')">Editar</button><button class="block w-full text-left px-3 py-2 hover:bg-gray-100 text-red-600" onclick="excluirRegistro('${r.id}')">Excluir</button></div></div></td>`; registrosVeiculosBody.appendChild(tr); }); }
-document.addEventListener('click', ()=>{ document.querySelectorAll('[id^="menu-"]').forEach(m=>m.classList.add('hidden')); document.querySelectorAll('[id^="menuf-"]').forEach(m=>m.classList.add('hidden')); document.querySelectorAll('[id^="menur-"]').forEach(m=>m.classList.add('hidden')); });
-function abrirMenuRegistro(e,id){ e.stopPropagation(); document.querySelectorAll('[id^="menu-"]').forEach(m=>m.classList.add('hidden')); const menu=document.getElementById(`menu-${id}`); if(menu) menu.classList.toggle('hidden'); }
-formVeiculos.addEventListener('submit', ev=>{ ev.preventDefault(); const placa = placaInput.value.trim().toUpperCase(); const hora = document.getElementById('horaInput').value.trim(); const motivo = document.getElementById('motivoInput').value.trim(); const operador = document.getElementById('operadorInput').value.trim(); if(!validarPlaca(placa)){ placaErro.classList.remove('hidden'); placaInput.classList.add('border-red-500'); return; } if(!hora||!motivo||!operador){ alert('Preencha todos os campos.'); return; } const novo={id:genId(),placa,hora,motivo,operador}; registrosVeiculos.push(novo); salvar(keyFor('veiculos'),registrosVeiculos); renderVeiculos(); formVeiculos.reset(); document.getElementById('msgVeiculo').classList.remove('hidden'); setTimeout(()=>document.getElementById('msgVeiculo').classList.add('hidden'),1600); });
+/* POST helper to Google Apps Script */
+async function postServer(payload){
+  try{
+    const res = await fetch(WEBAPP_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
+      body: JSON.stringify(payload)
+    });
+    const txt = await res.text();
+    return txt ? JSON.parse(txt) : {};
+  }catch(e){
+    console.error('postServer error', e);
+    return null;
+  }
+}
 
-/* ---------- bicicleta ---------- */
-const bicicletaTableEl = document.getElementById('bicicletaTable');
-const mediaEl = document.getElementById('mediaBicicleta');
-const anotacoesEl = document.getElementById('anotacoesBicicleta');
-let bicicletaData = { valores: Array(12).fill(''), anotacoes: '' };
-function construirTabelaBicicleta(){ bicicletaTableEl.innerHTML=''; for(let i=0;i<12;i++){ const h=10+i; const tr=document.createElement('tr'); tr.innerHTML=`<td class="border px-3 py-2 text-sm">${h}h - ${h+1}h</td><td class="border px-3 py-2"><input type="text" inputmode="decimal" data-index="${i}" class="bicicletaInput w-full border rounded px-3 py-2" value="${(bicicletaData.valores[i]||'')}"></td>`; bicicletaTableEl.appendChild(tr);} anotacoesEl.value = bicicletaData.anotacoes || ''; conectarEventosBicicleta(); calcularMedia(); }
-function conectarEventosBicicleta(){ document.querySelectorAll('.bicicletaInput').forEach(inp=>{ inp.addEventListener('input', ()=>{ const idx=Number(inp.dataset.index); bicicletaData.valores[idx]=inp.value; salvar(keyFor('bicicleta'),bicicletaData); calcularMedia(); }); inp.addEventListener('blur', ()=>{ const idx=Number(inp.dataset.index); bicicletaData.valores[idx]=inp.value; salvar(keyFor('bicicleta'),bicicletaData); calcularMedia(); }); }); anotacoesEl.addEventListener('input', ()=>{ bicicletaData.anotacoes = anotacoesEl.value; salvar(keyFor('bicicleta'),bicicletaData); document.getElementById('msgBic').classList.remove('hidden'); setTimeout(()=>document.getElementById('msgBic').classList.add('hidden'),1200); }); }
-function parseNumero(v){ if(!v && v!==0) return 0; const s=String(v).trim().replace(',','.'); const n=parseFloat(s); return isNaN(n)?0:n; }
-function calcularMedia(){ const soma = bicicletaData.valores.reduce((acc,cur)=>acc+parseNumero(cur),0); const media = soma/12; mediaEl.textContent = media.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}); }
-document.getElementById('btnCompartilhar').addEventListener('click', async ()=>{ try{ const el=document.getElementById('bicicletaCard'); const imgs=el.querySelectorAll('img'); await Promise.all(Array.from(imgs).map(img=> img.complete?Promise.resolve():new Promise(r=>{img.onload=img.onerror=r}))); const canvas=await html2canvas(el,{scale:2,useCORS:true,backgroundColor:'#ffffff'}); const blob = await new Promise(r=>canvas.toBlob(r,'image/png')); const fileName = `bicicleta_${selectedDate}_${new Date().toISOString().slice(11,19).replace(/:/g,'-')}.png`; if(navigator.canShare && navigator.canShare({files:[new File([blob],fileName,{type:'image/png'})]})){ try{ await navigator.share({files:[new File([blob],fileName,{type:'image/png'})], title:'Controle de Bicicleta', text:`Registro ${selectedDate}`}); return; }catch(err){} } const url=URL.createObjectURL(blob); window.open(url,'_blank'); }catch(err){ alert('Erro ao gerar compartilhamento.'); console.error(err);} });
+/* Modal image */
+function openModalWithImage(src){
+  if(!el('modal')) return;
+  el('modal').style.display = 'block';
+  el('modalBg').style.display = 'flex';
+  el('modalContent').innerHTML = `<img src="${src}" style="max-width:100%; max-height:80vh; display:block; margin:0 auto;">`;
+}
+function closeModal(){
+  if(!el('modal')) return;
+  el('modal').style.display = 'none';
+  el('modalBg').style.display = 'none';
+  el('modalContent').innerHTML = '';
+}
 
-/* ---------- Hard-wrap helper ---------- */
-function hardWrapText(text, maxPx, font) {
-  const paragraphs = String(text).split(/\r\n|\n/);
-  const canvas = hardWrapText._canvas || (hardWrapText._canvas = document.createElement('canvas'));
-  const ctx = canvas.getContext('2d');
-  ctx.font = font;
-  const wrapped = paragraphs.map(par => {
-    const words = par.split(/(\s+)/);
-    let line = '';
-    const lines = [];
-    for (let token of words) {
-      const test = line + token;
-      const w = ctx.measureText(test).width;
-      if (w > maxPx && line !== '') {
-        lines.push(line.trimEnd());
-        if (ctx.measureText(token).width > maxPx) {
-          let chunk = '';
-          for (let ch of token) {
-            const test2 = chunk + ch;
-            if (ctx.measureText(test2).width > maxPx) {
-              lines.push(chunk);
-              chunk = ch;
-            } else chunk = test2;
-          }
-          if (chunk) line = chunk;
-          else line = '';
-        } else {
-          line = token;
-        }
-      } else {
-        line = test;
-      }
+/* file -> dataURL */
+function fileToDataURL(file){
+  return new Promise((resolve,reject)=>{
+    const fr = new FileReader();
+    fr.onload = e => resolve(e.target.result);
+    fr.onerror = reject;
+    fr.readAsDataURL(file);
+  });
+}
+
+/* trigger photo choice (camera or file) */
+function triggerPhotoChoice(id, choice){
+  const input = el(id);
+  if(!input) return;
+  if(choice === 'camera') input.setAttribute('capture','environment'); else input.removeAttribute('capture');
+  input.click();
+}
+
+/* close menus when clicking outside */
+document.addEventListener('click', function(e){
+  if(!e.target.closest('.dots') && !e.target.closest('.menu')){
+    document.querySelectorAll('.menu').forEach(m => m.style.display = 'none');
+  }
+});
+
+/* ================= VEÍCULOS ================= */
+/* placa mask + validation */
+const placaInput = el('placa');
+if(placaInput){
+  placaInput.addEventListener('input', ()=>{
+    let raw = placaInput.value.toUpperCase().replace(/[^A-Z0-9]/g,'');
+    if(raw.length <= 3){ placaInput.value = raw; return; }
+    raw = raw.slice(0,3) + '-' + raw.slice(3,7);
+    placaInput.value = raw.slice(0,8);
+  });
+}
+function placaValida(placa){
+  if(!placa) return false;
+  placa = placa.toUpperCase();
+  const p1 = /^[A-Z]{3}-\d{4}$/;          // ABC-1234
+  const p2 = /^[A-Z]{3}-\d[A-Z]\d{2}$/;   // ABC-1A34
+  return p1.test(placa) || p2.test(placa);
+}
+
+/* Submit veículo */
+if(el('formVeiculos')){
+  el('formVeiculos').addEventListener('submit', async (ev)=>{
+    ev.preventDefault();
+    const placa = el('placa').value.trim().toUpperCase();
+    if(!placaValida(placa)){
+      alert('Placa inválida. Use ABC-1234 ou ABC-1A34.');
+      return;
     }
-    if (line) lines.push(line.trimEnd());
-    return lines.join('\n');
-  });
-  return wrapped.join('\n');
-}
-
-function fontForElement(el){
-  const cs = window.getComputedStyle(el);
-  const fontSize = cs.fontSize || '14px';
-  const fontFamily = cs.fontFamily || 'Arial, sans-serif';
-  const fontWeight = cs.fontWeight || '400';
-  return `${fontWeight} ${fontSize} ${fontFamily}`;
-}
-
-/* ---------- Fechamento (hard-wrap ao salvar) ---------- */
-const formFechamento = document.getElementById('formFechamento');
-const listaFechamentos = document.getElementById('listaFechamentos');
-let fechamentos = [];
-function renderFechamentos(){
-  listaFechamentos.innerHTML='';
-  if(!fechamentos.length){ listaFechamentos.innerHTML='<p class="text-sm text-gray-600">Nenhum fechamento salvo para a data selecionada.</p>'; return; }
-  fechamentos.forEach(r=>{
-    const div=document.createElement('div'); div.className='border rounded p-3 mb-3 relative bg-gray-50';
-    const altLabel = document.createElement('div'); altLabel.className='text-sm'; const s= document.createElement('strong'); s.textContent='Alterações nos terminais: '; altLabel.appendChild(s);
-    const altText = document.createElement('div'); altText.className='text-sm preserve'; altText.textContent = r.alteracoes || '';
-    div.appendChild(altLabel); div.appendChild(altText);
-    const cred = document.createElement('div'); cred.className='text-sm'; cred.textContent = `Credencial na guarita: ${r.credencial ? 'Sim':'Não'}`; div.appendChild(cred);
-    const chave = document.createElement('div'); chave.className='text-sm'; chave.textContent = `Chave na guarita: ${r.chave ? 'Sim':'Não'}`; div.appendChild(chave);
-    const he = document.createElement('div'); he.className='text-sm'; he.textContent = `Hora fechamento entrada: ${r.horaEntrada||''}`; div.appendChild(he);
-    const hs = document.createElement('div'); hs.className='text-sm'; hs.textContent = `Hora fechamento saída: ${r.horaSaida||''}`; div.appendChild(hs);
-    const hp = document.createElement('div'); hp.className='text-sm'; hp.textContent = `Hora fechamento pedestre: ${r.horaPedestre||''}`; div.appendChild(hp);
-    const menu = document.createElement('div'); menu.className='absolute right-2 top-2'; menu.innerHTML = `<button class="text-sm w-6 h-6 leading-6 rounded hover:bg-gray-100" onclick="abrirMenuFechamento(event,'menuf-${r.id}')">⋮</button><div id="menuf-${r.id}" class="hidden absolute right-0 mt-1 w-28 bg-white border rounded shadow z-50"><button class="block w-full text-left px-3 py-2 hover:bg-gray-100" onclick="editarFechamento('${r.id}')">Editar</button><button class="block w-full text-left px-3 py-2 hover:bg-gray-100 text-red-600" onclick="excluirFechamento('${r.id}')">Excluir</button></div>`; div.appendChild(menu);
-    listaFechamentos.appendChild(div);
+    const hora = el('hora').value || '';
+    const motivo = el('motivo').value || '';
+    const operador = el('operador').value || '';
+    const id = genId();
+    const fotos = [];
+    const inputFotos = el('fotoVeic');
+    if(inputFotos && inputFotos.files && inputFotos.files.length){
+      for(const f of inputFotos.files){ fotos.push(await fileToDataURL(f)); }
+    }
+    const rec = { id, placa, hora, motivo, operador, fotos, timestamp: new Date().toISOString() };
+    await postServer({ acao: 'salvar_veiculo', data: selectedDate, registro: rec });
+    el('formVeiculos').reset();
+    if(el('msgVeic')){ el('msgVeic').classList.remove('hidden'); setTimeout(()=>el('msgVeic').classList.add('hidden'),1200); }
+    loadVeiculos();
   });
 }
-function abrirMenuFechamento(e,id){ e.stopPropagation(); document.querySelectorAll('[id^="menuf-"]').forEach(m=>m.classList.add('hidden')); const menu=document.getElementById(id); if(menu) menu.classList.toggle('hidden'); }
-formFechamento.addEventListener('submit', ev=>{
-  ev.preventDefault();
-  const ta = document.getElementById('alteracoesTerminais');
-  const maxPx = ta.clientWidth - 8;
-  const font = fontForElement(ta);
-  const raw = ta.value || '';
-  const wrapped = hardWrapText(raw, maxPx, font);
-  const credencial = document.getElementById('credencialGuarita').checked;
-  const chave = document.getElementById('chaveGuarita').checked;
-  const horaEntrada = document.getElementById('horaFechEntrada').value;
-  const horaSaida = document.getElementById('horaFechSaida').value;
-  const horaPedestre = document.getElementById('horaFechPedestre').value;
-  const rec = { id: genId(), alteracoes: wrapped, credencial, chave, horaEntrada, horaSaida, horaPedestre };
-  fechamentos.push(rec);
-  salvar(keyFor('fechamento'), fechamentos);
-  renderFechamentos();
-  formFechamento.reset();
-  document.getElementById('msgFech').classList.remove('hidden');
-  setTimeout(()=>document.getElementById('msgFech').classList.add('hidden'),1200);
+
+/* Render veículos */
+async function loadVeiculos(){
+  const r = await postServer({ acao:'listar_veiculos', data: selectedDate });
+  const container = el('registrosVeiculosBody');
+  const mobile = el('veicCardsMobile');
+  if(!container) return;
+  container.innerHTML = ''; if(mobile) mobile.innerHTML = '';
+  const items = r && r.itens ? r.itens : [];
+  if(items.length === 0){
+    container.innerHTML = `<div class="p-3 text-gray-500">Nenhum registro</div>`;
+    if(mobile) mobile.innerHTML = `<div class="p-3 text-gray-500">Nenhum registro</div>`;
+    return;
+  }
+  items.slice().reverse().forEach(item=>{
+    // try to parse fotos if stored as fotos_json
+    let fotosArr = [];
+    if(item.fotos){ fotosArr = item.fotos; }
+    else if(item.fotos_json){ try{ fotosArr = JSON.parse(item.fotos_json||'[]'); }catch(e){ fotosArr=[]; } }
+    const div = document.createElement('div');
+    div.className = 'border rounded p-3 bg-gray-50 relative flex gap-4 items-start';
+    const fotosHtml = (fotosArr||[]).map(f=>`<img src="${f}" class="preview-img" onclick="openModalWithImage('${f.replace(/"/g,'&quot;')}')">`).join(' ');
+    div.innerHTML = `<div class="w-1/4 font-semibold">${item.placa||''} <div class="text-xs text-gray-500">${item.hora||''}</div></div>
+                     <div class="w-3/4"><div class="text-sm">${item.motivo||''}</div><div class="text-xs text-gray-500 mt-1">Operador: ${item.operador||''}</div><div class="mt-2">${fotosHtml}</div></div>
+                     <div class="absolute right-2 top-2">
+                       <button class="dots" data-id="${item.id}">⋮</button>
+                       <div class="menu" data-id="${item.id}">
+                         <button class="editVeic" data-id="${item.id}">Editar</button>
+                         <button class="delVeic text-red-600" data-id="${item.id}">Excluir</button>
+                       </div>
+                     </div>`;
+    container.appendChild(div);
+
+    // mobile card
+    if(mobile){
+      const divM = document.createElement('div'); divM.className = 'border rounded p-3 bg-white relative';
+      divM.innerHTML = `<div class="font-semibold">${item.placa||''} <span class="text-xs text-gray-500">${item.hora||''}</span></div>
+                        <div class="text-sm mt-1">${item.motivo||''}</div>
+                        <div class="text-xs text-gray-500 mt-1">Operador: ${item.operador||''}</div>
+                        <div class="mt-2">${fotosHtml}</div>
+                        <div class="absolute right-2 top-2">
+                          <button class="dots" data-id="${item.id}">⋮</button>
+                          <div class="menu" data-id="${item.id}">
+                            <button class="editVeicMobile" data-id="${item.id}">Editar</button>
+                            <button class="delVeicMobile text-red-600" data-id="${item.id}">Excluir</button>
+                          </div>
+                        </div>`;
+      mobile.appendChild(divM);
+    }
+  });
+
+  // attach handlers
+  document.querySelectorAll('.editVeic, .editVeicMobile').forEach(b=>{
+    b.addEventListener('click', async (e)=>{
+      const id = e.target.dataset.id;
+      const res = await postServer({ acao:'get_veiculo', data:selectedDate, id });
+      if(res && res.registro) openEditModal(res.registro, 'veiculo');
+    });
+  });
+  document.querySelectorAll('.delVeic, .delVeicMobile').forEach(b=>{
+    b.addEventListener('click', async (e)=>{
+      if(!confirm('Excluir registro?')) return;
+      await postServer({ acao:'excluir_veiculo', data:selectedDate, id: e.target.dataset.id });
+      loadVeiculos();
+    });
+  });
+
+  // menu toggle
+  document.querySelectorAll('.dots').forEach(btn=> btn.addEventListener('click', (ev)=>{
+    ev.stopPropagation();
+    const id = btn.dataset.id;
+    const menu = btn.parentElement.querySelector('.menu') || document.querySelector(`.menu[data-id="${id}"]`);
+    document.querySelectorAll('.menu').forEach(m => { if(m !== menu) m.style.display = 'none'; });
+    if(menu) menu.style.display = menu.style.display === 'block' ? 'none' : 'block';
+  }));
+}
+
+/* Edit modal (shared) */
+let currentEdit = { type:null, id:null };
+function openEditModal(record, type){
+  currentEdit = { type, id: record.id };
+  if(el('editPlaca')) el('editPlaca').value = record.placa || '';
+  if(el('editHora')) el('editHora').value = record.hora || '';
+  if(el('editMotivo')) el('editMotivo').value = record.motivo || '';
+  if(el('editOperador')) el('editOperador').value = record.operador || '';
+  el('modalEdit').classList.remove('hidden');
+}
+if(el('btnCancelEdit')) el('btnCancelEdit').addEventListener('click', ()=>{ el('modalEdit').classList.add('hidden'); currentEdit={type:null,id:null}; });
+if(el('btnSaveEdit')) el('btnSaveEdit').addEventListener('click', async ()=>{
+  const placa = el('editPlaca').value.trim().toUpperCase();
+  if(!placaValida(placa)){ alert('Placa inválida.'); return; }
+  const payload = {
+    id: currentEdit.id,
+    registro: {
+      placa,
+      hora: el('editHora').value || '',
+      motivo: el('editMotivo').value || '',
+      operador: el('editOperador').value || '',
+      timestamp: new Date().toISOString()
+    }
+  };
+  // call atualizar_veiculo
+  await postServer({ acao:'atualizar_veiculo', data:selectedDate, id: currentEdit.id, registro: payload.registro }).catch(()=>{});
+  el('modalEdit').classList.add('hidden');
+  currentEdit = { type:null, id:null };
+  loadVeiculos();
 });
-function editarFechamento(id){ const r = fechamentos.find(x=>x.id===id); if(!r) return; document.getElementById('alteracoesTerminais').value = r.alteracoes || ''; document.getElementById('credencialGuarita').checked = !!r.credencial; document.getElementById('chaveGuarita').checked = !!r.chave; document.getElementById('horaFechEntrada').value = r.horaEntrada || ''; document.getElementById('horaFechSaida').value = r.horaSaida || ''; document.getElementById('horaFechPedestre').value = r.horaPedestre || ''; fechamentos = fechamentos.filter(x=>x.id!==id); salvar(keyFor('fechamento'),fechamentos); renderFechamentos(); document.getElementById(`menuf-${id}`)?.classList.add('hidden'); }
-function excluirFechamento(id){ if(!confirm('Excluir este fechamento?')) return; fechamentos = fechamentos.filter(x=>x.id!==id); salvar(keyFor('fechamento'),fechamentos); renderFechamentos(); }
 
-/* ---------- Relatórios (hard-wrap) ---------- */
-const formRelatorio = document.getElementById('formRelatorio');
-const listaRelatorios = document.getElementById('listaRelatorios');
-let relatorios = [];
-function renderRelatorios(){
-  listaRelatorios.innerHTML='';
-  if(!relatorios.length){ listaRelatorios.innerHTML='<p class="text-sm text-gray-600">Nenhum relatório para a data selecionada.</p>'; return; }
-  relatorios.forEach(r=>{
-    const div=document.createElement('div'); div.className='border rounded p-3 mb-3 relative bg-gray-50';
-    const nome = document.createElement('div'); nome.className='text-sm'; nome.textContent = `Nome: ${r.nome}`; div.appendChild(nome);
-    const data = document.createElement('div'); data.className='text-sm'; data.textContent = `Data: ${r.data}`; div.appendChild(data);
-    const turnoLabel = r.turno === '08-20' ? '08:00 - 20:00' : (r.turno === '11-23' ? '11:00 - 23:00' : '13:00 - 01:00');
-    const turnoDiv = document.createElement('div'); turnoDiv.className='text-sm'; turnoDiv.textContent = `Turno: ${turnoLabel}`; div.appendChild(turnoDiv);
-    const infoLabel = document.createElement('div'); infoLabel.className='text-sm'; const s=document.createElement('strong'); s.textContent='Informações: '; infoLabel.appendChild(s);
-    const infoText = document.createElement('div'); infoText.className='text-sm preserve'; infoText.textContent = r.info || ''; div.appendChild(infoLabel); div.appendChild(infoText);
-    const menu = document.createElement('div'); menu.className='absolute right-2 top-2'; menu.innerHTML = `<button class="text-sm w-6 h-6 leading-6 rounded hover:bg-gray-100" onclick="abrirMenuRelatorio(event,'menur-${r.id}')">⋮</button><div id="menur-${r.id}" class="hidden absolute right-0 mt-1 w-28 bg-white border rounded shadow z-50"><button class="block w-full text-left px-3 py-2 hover:bg-gray-100" onclick="editarRelatorio('${r.id}')">Editar</button><button class="block w-full text-left px-3 py-2 hover:bg-gray-100 text-red-600" onclick="excluirRelatorio('${r.id}')">Excluir</button></div>`; div.appendChild(menu);
-    listaRelatorios.appendChild(div);
-  });
+/* ================= BICICLETA ================= */
+let bicicleta = { valores: Array.from({length:12}).map(()=>0), infos: [] };
+function renderBicInputs(){
+  const tb = el('bicTable'); if(!tb) return;
+  tb.innerHTML = '';
+  for(let i=0;i<12;i++){
+    const h = 10 + i;
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td class="p-2">${h}h - ${h+1}h</td><td class="p-2"><input data-i="${i}" class="bicVal w-full border rounded p-2" value="${bicicleta.valores[i]||''}"></td>`;
+    tb.appendChild(tr);
+  }
+  document.querySelectorAll('.bicVal').forEach(inp=> inp.addEventListener('input', async (e)=>{
+    e.target.value = e.target.value.replace(/[^0-9]/g,'');
+    const idx = Number(e.target.dataset.i);
+    bicicleta.valores[idx] = e.target.value ? Number(e.target.value) : 0;
+    // save summary row (keep last values)
+    await postServer({ acao:'salvar_bicicleta', data:selectedDate, registro: { id: genId(), valores: bicicleta.valores, anotacoes: el('bicAnotacoes')?.value || '', timestamp: new Date().toISOString() } });
+    computeBicMedia();
+  }));
+  computeBicMedia();
 }
-function abrirMenuRelatorio(e,id){ e.stopPropagation(); document.querySelectorAll('[id^="menur-"]').forEach(m=>m.classList.add('hidden')); const menu=document.getElementById(id); if(menu) menu.classList.toggle('hidden'); }
+function computeBicMedia(){
+  const nums = bicicleta.valores.map(v=> Number(v) || 0);
+  const sum = nums.reduce((a,b)=>a+b,0);
+  const media = (sum/12);
+  if(el('bicMedia')) el('bicMedia').innerText = isFinite(media) ? media.toFixed(1) : '0';
+}
+async function loadBic(){
+  const r = await postServer({ acao:'listar_bicicleta', data:selectedDate });
+  const items = r && r.itens ? r.itens : [];
+  // if there is at least one record for the day, take the last saved valores_json
+  if(items.length > 0){
+    const last = items[items.length-1];
+    try{ bicicleta.valores = JSON.parse(last.valores_json||'[]'); }catch(e){ /* ignore */ }
+    // infos (bicicleta additional info) are separate; load via listar_informacoes or bic info endpoint if available
+  } else {
+    bicicleta.valores = Array.from({length:12}).map(()=>0);
+  }
+  renderBicInputs();
+  // load bic infos (saved via salvar_bic_info)
+  // try backend call listar_bic_info if exists (fallback to listar_informacoes)
+  const r2 = await postServer({ acao:'listar_informacoes', data:selectedDate });
+  // filter bic infos by a heuristic? We will display informations in bicInfoList only the ones stored by salvar_bic_info which backend maps to BicicletaInfos sheet — but if backend doesn't provide separate route, we rely on 'itens'
+  bicicleta.infos = [];
+  if(r2 && r2.itens) bicicleta.infos = r2.itens; // fallback, harmless
+  renderBicInfos();
+}
 
-formRelatorio.addEventListener('submit', ev=>{
-  ev.preventDefault();
-  const nome = document.getElementById('relNome').value.trim();
-  if(!nome){ alert('Informe o nome.'); return; }
-  const data = document.getElementById('relData').value || selectedDate;
-  const turno = document.getElementById('relTurno').value;
-  const ta = document.getElementById('relInfo');
-  const raw = ta.value || '';
-  const maxPx = ta.clientWidth - 8;
-  const font = fontForElement(ta);
-  const wrapped = hardWrapText(raw, maxPx, font);
-  const rec = { id: genId(), nome, data, turno, info: wrapped };
-  relatorios.push(rec);
-  salvar(keyFor('relatorio'), relatorios);
-  renderRelatorios();
-  formRelatorio.reset();
-  document.getElementById('relData').value = selectedDate;
-  document.getElementById('msgRel').classList.remove('hidden');
-  setTimeout(()=>document.getElementById('msgRel').classList.add('hidden'),1200);
+/* bic photo preview */
+if(el('fotoBic')) el('fotoBic').addEventListener('change', async (e)=>{
+  const files = Array.from(e.target.files || []);
+  const prev = el('prevBic'); if(!prev) return; prev.innerHTML = '';
+  for(const f of files){
+    const d = await fileToDataURL(f);
+    const img = document.createElement('img'); img.src = d; img.className='preview-img mr-2'; img.onclick = ()=> openModalWithImage(d);
+    prev.appendChild(img);
+  }
 });
 
-function editarRelatorio(id){ const r = relatorios.find(x=>x.id===id); if(!r) return; document.getElementById('relNome').value = r.nome || ''; document.getElementById('relData').value = r.data || selectedDate; document.getElementById('relTurno').value = r.turno || '08-20'; document.getElementById('relInfo').value = r.info || ''; relatorios = relatorios.filter(x=>x.id!==id); salvar(keyFor('relatorio'),relatorios); renderRelatorios(); document.getElementById(`menur-${id}`)?.classList.add('hidden'); }
-function excluirRelatorio(id){ if(!confirm('Excluir este relatório?')) return; relatorios = relatorios.filter(x=>x.id!==id); salvar(keyFor('relatorio'),relatorios); renderRelatorios(); }
+/* save bic info */
+if(el('saveBicInfo')) el('saveBicInfo').addEventListener('click', async ()=>{
+  const text = el('bicAnotacoes').value.trim();
+  const fileInput = el('fotoBic');
+  const fotos = [];
+  if(fileInput && fileInput.files.length){
+    for(const f of fileInput.files) fotos.push(await fileToDataURL(f));
+  }
+  if(!text && fotos.length===0){ alert('Adicione texto ou foto antes de salvar.'); return; }
+  const rec = { id: genId(), text, fotos, timestamp: new Date().toISOString() };
+  await postServer({ acao:'salvar_bic_info', data:selectedDate, registro: rec });
+  el('bicAnotacoes').value = ''; if(fileInput) fileInput.value = '';
+  if(el('prevBic')) el('prevBic').innerHTML = '';
+  if(el('msgBicInfo')){ el('msgBicInfo').classList.remove('hidden'); setTimeout(()=>el('msgBicInfo').classList.add('hidden'),1200); }
+  loadBic();
+});
 
-/* ---------- load / init ---------- */
-function loadAllData(){
-  registrosVeiculos = carregar(keyFor('veiculos'), []);
-  renderVeiculos();
-  bicicletaData = carregar(keyFor('bicicleta'), { valores: Array(12).fill(''), anotacoes: '' });
-  construirTabelaBicicleta();
-  fechamentos = carregar(keyFor('fechamento'), []);
-  renderFechamentos();
-  relatorios = carregar(keyFor('relatorio'), []);
-  renderRelatorios();
+/* render bic infos */
+function renderBicInfos(){
+  const list = el('bicInfoList'); if(!list) return; list.innerHTML = '';
+  (bicicleta.infos || []).slice().reverse().forEach(it=>{
+    const div = document.createElement('div'); div.className = 'border rounded p-3 bg-gray-50 relative';
+    const fotosHtml = (it.fotos||[]).map(f=>`<img src="${f}" class="preview-img mr-2" onclick="openModalWithImage('${f.replace(/"/g,'&quot;')}')">`).join(' ');
+    div.innerHTML = `<div class="text-sm">${it.text||it.descricao||''}</div><div class="text-xs text-gray-500 mt-1">${it.timestamp||it.ts||''}</div><div class="mt-2">${fotosHtml}</div>
+      <div class="absolute right-2 top-2">
+        <button class="dots" data-id="${it.id}">⋮</button>
+        <div class="menu" data-id="${it.id}">
+          <button class="editBic" data-id="${it.id}">Editar</button>
+          <button class="delBic text-red-600" data-id="${it.id}">Excluir</button>
+        </div>
+      </div>`;
+    list.appendChild(div);
+  });
+  // handlers for delete/edit (edit will fetch via get_bicicleta if available, otherwise will prefill and delete)
+  document.querySelectorAll('.delBic').forEach(b=> b.addEventListener('click', async (e)=>{ if(!confirm('Excluir?')) return; await postServer({ acao:'excluir_bic_info', data:selectedDate, id:e.target.dataset.id }); loadBic(); }));
+  document.querySelectorAll('.editBic').forEach(b=> b.addEventListener('click', async (e)=>{ 
+    const id = e.target.dataset.id;
+    // try get via get_bicicleta (if exists), otherwise just prefilling using available record
+    const r = await postServer({ acao:'get_bicicleta', data:selectedDate, id }).catch(()=>null);
+    if(r && r.registro){
+      el('bicAnotacoes').value = r.registro.anotacoes || r.registro.text || '';
+      // fotos preview if any:
+      if(el('prevBic')) el('prevBic').innerHTML = (r.registro.fotos||r.registro.fotos_json||'[]') ? ( (r.registro.fotos||[]).map(f=>`<img src="${f}" class="preview-img" onclick="openModalWithImage('${f.replace(/"/g,'&quot;')}')">`).join('') ) : '';
+      // remove old record to let save create a new one (keeps logic simple)
+      await postServer({ acao:'excluir_bic_info', data:selectedDate, id });
+      loadBic();
+    } else {
+      // fallback: no get endpoint, just prompt user
+      alert('Registro carregado para edição (fallback). Faça alterações e salve novo registro.');
+    }
+  }));
 }
-loadAllData();
 
-document.addEventListener('keydown', e=>{ if(e.key==='Escape'){ document.getElementById('modalEdit').classList.add('hidden'); document.querySelectorAll('[id^="menu-"]').forEach(m=>m.classList.add('hidden')); document.querySelectorAll('[id^="menuf-"]').forEach(m=>m.classList.add('hidden')); document.querySelectorAll('[id^="menur-"]').forEach(m=>m.classList.add('hidden')); } });
+/* ================= FECHAMENTO P4/P3 ================= */
+async function gatherFiles(input){
+  const arr = [];
+  if(!input || !input.files) return arr;
+  for(const f of input.files){ arr.push(await fileToDataURL(f)); }
+  return arr;
+}
 
-/* export functions for inline handlers */
-window.abrirMenuRegistro = abrirMenuRegistro;
-window.abrirEditar = abrirEditar;
-window.excluirRegistro = excluirRegistro;
-window.abrirMenuFechamento = abrirMenuFechamento;
-window.editarFechamento = editarFechamento;
-window.excluirFechamento = excluirFechamento;
-window.abrirMenuRelatorio = abrirMenuRelatorio;
-window.editarRelatorio = editarRelatorio;
-window.excluirRelatorio = excluirRelatorio;
+/* save P4 */
+if(el('saveP4')) el('saveP4').addEventListener('click', async ()=>{
+  const rec = {
+    id: genId(),
+    alteracoes: el('altP4').value || '',
+    horaEntrada: el('horaEntP4').value || '',
+    horaSaida: el('horaSaiP4').value || '',
+    horaPedestre: el('horaPedP4').value || '',
+    credencial: !!el('credP4')?.checked,
+    chave: !!el('chaveP4')?.checked,
+    fotos: await gatherFiles(el('fotoP4')),
+    timestamp: new Date().toISOString()
+  };
+  await postServer({ acao:'salvar_fechamento_p4', data:selectedDate, registro: rec });
+  el('altP4').value=''; el('horaEntP4').value=''; el('horaSaiP4').value=''; el('horaPedP4').value=''; if(el('fotoP4')) el('fotoP4').value='';
+  if(el('msgP4')){ el('msgP4').classList.remove('hidden'); setTimeout(()=>el('msgP4').classList.add('hidden'),1200); }
+  loadFech();
+});
+
+/* save P3 */
+if(el('saveP3')) el('saveP3').addEventListener('click', async ()=>{
+  const rec = {
+    id: genId(),
+    alteracoes: el('altP3').value || '',
+    horaEntrada: el('horaEntP3').value || '',
+    horaSaida: el('horaSaiP3').value || '',
+    horaPedestre: el('horaPedP3').value || '',
+    credencial: !!el('credP3')?.checked,
+    chave: !!el('chaveP3')?.checked,
+    fotos: await gatherFiles(el('fotoP3')),
+    timestamp: new Date().toISOString()
+  };
+  await postServer({ acao:'salvar_fechamento_p3', data:selectedDate, registro: rec });
+  el('altP3').value=''; el('horaEntP3').value=''; el('horaSaiP3').value=''; el('horaPedP3').value=''; if(el('fotoP3')) el('fotoP3').value='';
+  if(el('msgP3')){ el('msgP3').classList.remove('hidden'); setTimeout(()=>el('msgP3').classList.add('hidden'),1200); }
+  loadFech();
+});
+
+/* load fechamentos */
+async function loadFech(){
+  const r = await postServer({ acao:'listar_fechamentos', data:selectedDate });
+  const p4List = el('visP4'); const p3List = el('visP3');
+  if(p4List) p4List.innerHTML=''; if(p3List) p3List.innerHTML='';
+  const p4Items = (r && r.p4) ? r.p4 : [];
+  const p3Items = (r && r.p3) ? r.p3 : [];
+  p4Items.slice().reverse().forEach(item=>{
+    const div = document.createElement('div'); div.className='border rounded p-3 bg-gray-50 relative';
+    const fotosHtml = (item.fotos||[]).map(f=>`<img src="${f}" class="preview-img mr-2" onclick="openModalWithImage('${f.replace(/"/g,'&quot;')}')">`).join(' ');
+    div.innerHTML = `<div class="font-semibold">P4 — Horários</div>
+      <div class="text-sm">Entrada: ${item.horaEntrada||''} — Saída: ${item.horaSaida||''} — Pedestre: ${item.horaPedestre||''}</div>
+      <div class="mt-2 preserve">${item.alteracoes||''}</div>
+      <div class="mt-2">${fotosHtml}</div>
+      <div class="text-xs text-gray-500 mt-2">Credencial: ${item.credencial ? 'Sim':'Não'} — Chave: ${item.chave ? 'Sim':'Não'}</div>
+      <div class="absolute right-2 top-2">
+        <button class="dots" data-id="${item.id}">⋮</button>
+        <div class="menu" data-id="${item.id}">
+          <button class="editP4" data-id="${item.id}">Editar</button>
+          <button class="delP4 text-red-600" data-id="${item.id}">Excluir</button>
+        </div>
+      </div>`;
+    if(p4List) p4List.appendChild(div);
+  });
+  p3Items.slice().reverse().forEach(item=>{
+    const div = document.createElement('div'); div.className='border rounded p-3 bg-gray-50 relative';
+    const fotosHtml = (item.fotos||[]).map(f=>`<img src="${f}" class="preview-img mr-2" onclick="openModalWithImage('${f.replace(/"/g,'&quot;')}')">`).join(' ');
+    div.innerHTML = `<div class="font-semibold">P3 — Horários</div>
+      <div class="text-sm">Entrada: ${item.horaEntrada||''} — Saída: ${item.horaSaida||''} — Pedestre: ${item.horaPedestre||''}</div>
+      <div class="mt-2 preserve">${item.alteracoes||''}</div>
+      <div class="mt-2">${fotosHtml}</div>
+      <div class="text-xs text-gray-500 mt-2">Credencial: ${item.credencial ? 'Sim':'Não'} — Chave: ${item.chave ? 'Sim':'Não'}</div>
+      <div class="absolute right-2 top-2">
+        <button class="dots" data-id="${item.id}">⋮</button>
+        <div class="menu" data-id="${item.id}">
+          <button class="editP3" data-id="${item.id}">Editar</button>
+          <button class="delP3 text-red-600" data-id="${item.id}">Excluir</button>
+        </div>
+      </div>`;
+    if(p3List) p3List.appendChild(div);
+  });
+
+  // attach handlers
+  document.querySelectorAll('.delP4').forEach(b=> b.addEventListener('click', async (e)=>{ if(!confirm('Excluir?')) return; await postServer({ acao:'excluir_fechamento_p4', data:selectedDate, id:e.target.dataset.id }); loadFech(); }));
+  document.querySelectorAll('.editP4').forEach(b=> b.addEventListener('click', async (e)=>{ const r = await postServer({ acao:'get_fechamento_p4', data:selectedDate, id:e.target.dataset.id }); if(r && r.registro){ el('altP4').value = r.registro.alteracoes || ''; el('horaEntP4').value = r.registro.horaEntrada || ''; el('horaSaiP4').value = r.registro.horaSaida || ''; el('horaPedP4').value = r.registro.horaPedestre || ''; el('credP4').checked = !!r.registro.credencial; el('chaveP4').checked = !!r.registro.chave; // delete old and allow save to create new
+    await postServer({ acao:'excluir_fechamento_p4', data:selectedDate, id:e.target.dataset.id }); loadFech(); } }));
+  document.querySelectorAll('.delP3').forEach(b=> b.addEventListener('click', async (e)=>{ if(!confirm('Excluir?')) return; await postServer({ acao:'excluir_fechamento_p3', data:selectedDate, id:e.target.dataset.id }); loadFech(); }));
+  document.querySelectorAll('.editP3').forEach(b=> b.addEventListener('click', async (e)=>{ const r = await postServer({ acao:'get_fechamento_p3', data:selectedDate, id:e.target.dataset.id }); if(r && r.registro){ el('altP3').value = r.registro.alteracoes || ''; el('horaEntP3').value = r.registro.horaEntrada || ''; el('horaSaiP3').value = r.registro.horaSaida || ''; el('horaPedP3').value = r.registro.horaPedestre || ''; el('credP3').checked = !!r.registro.credencial; el('chaveP3').checked = !!r.registro.chave; await postServer({ acao:'excluir_fechamento_p3', data:selectedDate, id:e.target.dataset.id }); loadFech(); } }));
+}
+
+/* ================= RELATÓRIO ================= */
+if(el('formRel')) el('formRel').addEventListener('submit', async (e)=>{ e.preventDefault();
+  const fotos = await gatherFiles(el('fotoRel'));
+  const rec = { id: genId(), nome: el('relNome').value || '', turno: el('relTurno').value || '', info: el('relInfo').value || '', fotos, timestamp: new Date().toISOString() };
+  await postServer({ acao:'salvar_relatorio', data:selectedDate, registro: rec });
+  el('formRel').reset();
+  if(el('msgRel')){ el('msgRel').classList.remove('hidden'); setTimeout(()=>el('msgRel').classList.add('hidden'),1200); }
+  loadRel();
+});
+async function loadRel(){
+  const r = await postServer({ acao:'listar_relatorio', data:selectedDate });
+  const container = el('listaRelatorios'); if(!container) return; container.innerHTML='';
+  const items = r && r.itens ? r.itens : [];
+  if(items.length === 0){ container.innerHTML = `<div class="p-3 text-gray-500">Nenhum relatório</div>`; return; }
+  items.slice().reverse().forEach(item=>{
+    let fotosArr = [];
+    if(item.fotos) fotosArr = item.fotos;
+    else if(item.fotos_json) try{ fotosArr = JSON.parse(item.fotos_json||'[]'); }catch(e){ fotosArr = []; }
+    const fotosHtml = (fotosArr||[]).map(f=>`<img src="${f}" class="preview-img mr-2 mb-2" onclick="openModalWithImage('${f.replace(/"/g,'&quot;')}')">`).join(' ');
+    const div = document.createElement('div'); div.className = 'border rounded p-3 bg-gray-50 relative';
+    div.innerHTML = `<div class="font-semibold">${item.nome || ''}</div><div class="text-sm">${item.data || ''}</div><div class="mt-2">${item.info || ''}</div><div class="mt-2">${fotosHtml}</div><div class="text-xs text-gray-500 mt-2">${item.timestamp||''}</div>
+      <div class="absolute right-2 top-2"><button class="dots" data-id="${item.id}">⋮</button><div class="menu" data-id="${item.id}"><button class="editRel" data-id="${item.id}">Editar</button><button class="delRel text-red-600" data-id="${item.id}">Excluir</button></div></div>`;
+    container.appendChild(div);
+  });
+  document.querySelectorAll('.delRel').forEach(b=> b.addEventListener('click', async (e)=>{ if(!confirm('Excluir?')) return; await postServer({ acao:'excluir_relatorio', data:selectedDate, id:e.target.dataset.id }); loadRel(); }));
+  document.querySelectorAll('.editRel').forEach(b=> b.addEventListener('click', async (e)=>{ const r = await postServer({ acao:'get_relatorio', data:selectedDate, id:e.target.dataset.id }); if(r && r.registro){ el('relNome').value = r.registro.nome || ''; el('relTurno').value = r.registro.turno || ''; el('relInfo').value = r.registro.info || ''; await postServer({ acao:'excluir_relatorio', data:selectedDate, id:e.target.dataset.id }); loadRel(); } }));
+}
+
+/* ================= INFORMAÇÕES ================= */
+if(el('btnSaveInfo')) el('btnSaveInfo').addEventListener('click', async ()=>{
+  const desc = el('infoText').value.trim();
+  const files = el('fotoInfo').files || [];
+  if(!desc && files.length === 0){ alert('Escreva algo ou anexe foto'); return; }
+  const fotos = [];
+  for(const f of files) fotos.push(await fileToDataURL(f));
+  const rec = { id: genId(), descricao: desc, fotos, timestamp: new Date().toISOString() };
+  await postServer({ acao:'salvar_informacoes', data:selectedDate, registro: rec });
+  el('infoText').value = ''; if(el('fotoInfo')) el('fotoInfo').value = '';
+  loadInfos();
+});
+async function loadInfos(){
+  const r = await postServer({ acao:'listar_informacoes', data:selectedDate });
+  const arr = r && r.itens ? r.itens : [];
+  const above = el('infosAbove'); if(!above) return; above.innerHTML = '';
+  if(arr.length === 0){ above.innerHTML = `<div class="p-3 text-gray-500">Nenhuma informação</div>`; return; }
+  arr.slice().reverse().forEach(item=>{
+    let fotosArr = [];
+    if(item.fotos) fotosArr = item.fotos;
+    else if(item.fotos_json) try{ fotosArr = JSON.parse(item.fotos_json||'[]'); }catch(e){ fotosArr = []; }
+    const fotosHtml = (fotosArr||[]).map(f=>`<img src="${f}" class="preview-img mr-2 mb-2" onclick="openModalWithImage('${f.replace(/"/g,'&quot;')}')">`).join(' ');
+    const div = document.createElement('div'); div.className='border rounded p-3 bg-gray-50 relative';
+    div.innerHTML = `<div class="text-sm">${item.descricao||''}</div><div class="text-xs text-gray-500 mt-2">${item.timestamp||''}</div><div class="mt-2">${fotosHtml}</div>
+      <div class="absolute right-2 top-2"><button class="dots" data-id="${item.id}">⋮</button><div class="menu" data-id="${item.id}"><button class="editInfo" data-id="${item.id}">Editar</button><button class="delInfo text-red-600" data-id="${item.id}">Excluir</button></div></div>`;
+    above.appendChild(div);
+  });
+  document.querySelectorAll('.delInfo').forEach(b=> b.addEventListener('click', async (e)=>{ if(!confirm('Excluir?')) return; await postServer({ acao:'excluir_informacao', data:selectedDate, id:e.target.dataset.id }); loadInfos(); }));
+  document.querySelectorAll('.editInfo').forEach(b=> b.addEventListener('click', async (e)=>{ const r = await postServer({ acao:'get_informacao', data:selectedDate, id:e.target.dataset.id }); if(r && r.registro){ el('infoText').value = r.registro.descricao || ''; await postServer({ acao:'excluir_informacao', data:selectedDate, id:e.target.dataset.id }); loadInfos(); } }));
+}
+
+/* ================= LOAD ALL ================= */
+async function loadAll(){
+  await Promise.allSettled([
+    loadVeiculos(),
+    loadBic(),
+    loadFech(),
+    loadRel(),
+    loadInfos()
+  ]);
+}
+
+/* initial load */
+loadAll();
+
+/* expose modal controls globally */
+window.openModalWithImage = openModalWithImage;
+window.closeModal = closeModal;
+window.triggerPhotoChoice = triggerPhotoChoice;
+
 </script>
-
 </body>
 </html>
